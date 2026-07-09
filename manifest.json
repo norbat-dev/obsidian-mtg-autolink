@@ -1,0 +1,10 @@
+{
+    "id": "mtg-autolink",
+    "name": "MTG Autolink & Preview",
+    "version": "1.0.0",
+    "minAppVersion": "1.0.0",
+    "description": "Replaces [mtg: Card Name] with a link to Scryfall with a preview image on hover.",
+    "author": "Norbert Witkowski <@norbat-dev>",
+	"authorUrl": "https://norbat.dev",
+    "isDesktopOnly": false
+}

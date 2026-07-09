@@ -1,0 +1,24 @@
+.mtg-card-link {
+    color: #b51d73; /* Kolor linku wyróżniający go z tekstu */
+    text-decoration: underline dotted;
+    cursor: pointer;
+}
+
+.mtg-card-tooltip {
+    background-color: var(--background-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 4px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    pointer-events: none; /* Sprawia, że tooltip nie blokuje myszki */
+    animation: fadeIn 0.2s ease-in-out;
+}
+
+.mtg-card-tooltip img{
+    border-radius: 20px;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

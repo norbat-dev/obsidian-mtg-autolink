@@ -1,0 +1,14 @@
+{
+  "name": "mtg-autolink",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "dev": "esbuild main.ts --bundle --format=cjs --external:obsidian --outfile=main.js --sourcemap=inline",
+    "build": "esbuild main.ts --bundle --minify --format=cjs --external:obsidian --outfile=main.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0",
+    "obsidian": "^1.5.0",
+    "typescript": "^5.0.0"
+  }
+}
