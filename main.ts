@@ -5,6 +5,21 @@ export default class MtgAutolinkPlugin extends Plugin {
     private cardCache: Record<string, string> = {};
     private tooltipEl: HTMLElement | null = null;
 
+    private parseCardQuery(rawQuery: string): { cardName: string; setCode?: string } {
+        const [rawCardName, rawSetCode] = rawQuery.split('|', 2).map((part) => part.trim());
+
+        if (!rawCardName) {
+            return { cardName: rawQuery.trim() };
+        }
+
+        const normalizedSetCode = rawSetCode?.toLowerCase();
+        const setCode = normalizedSetCode && /^[a-z0-9]+$/.test(normalizedSetCode)
+            ? normalizedSetCode
+            : undefined;
+
+        return { cardName: rawCardName, setCode };
+    }
+
     async onload() {
         console.log('Ładowanie wtyczki MTG Autolink...');
 
@@ -47,7 +62,7 @@ export default class MtgAutolinkPlugin extends Plugin {
                         fragment.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
                     }
 
-                    const cardName = match[1].trim();
+                    const { cardName, setCode } = this.parseCardQuery(match[1].trim());
 
                     // Tworzymy element linku
                     const linkEl = document.createElement('a');
@@ -55,9 +70,12 @@ export default class MtgAutolinkPlugin extends Plugin {
                     linkEl.href = `https://scryfall.com/search?q=${encodeURIComponent(cardName)}`;
                     linkEl.addClass('mtg-card-link');
                     linkEl.setAttribute('data-card-name', cardName);
+                    if (setCode) {
+                        linkEl.setAttribute('data-card-set', setCode);
+                    }
 
                     // Rejestrujemy zdarzenia najechania myszką
-                    this.registerDomEvent(linkEl, 'mouseenter', (e) => this.showTooltip(e, linkEl, cardName));
+                    this.registerDomEvent(linkEl, 'mouseenter', (e) => this.showTooltip(e, linkEl, cardName, setCode));
                     this.registerDomEvent(linkEl, 'mousemove', (e) => this.positionTooltip(e));
                     this.registerDomEvent(linkEl, 'mouseleave', () => this.hideTooltip());
 
@@ -76,16 +94,19 @@ export default class MtgAutolinkPlugin extends Plugin {
     }
 
     // 2. Pobieranie danych z Scryfall API przy użyciu wbudowanego w Obsidian requestUrl
-    async getCardImageUrl(cardName: string): Promise<string | null> {
-        if (this.cardCache[cardName]) {
-            return this.cardCache[cardName];
+    async getCardImageUrl(cardName: string, setCode?: string): Promise<string | null> {
+        const cacheKey = `${cardName.toLowerCase()}|${(setCode || '').toLowerCase()}`;
+        if (this.cardCache[cacheKey]) {
+            return this.cardCache[cacheKey];
         }
 
-        // Zmieniamy exact= na fuzzy= dla większej elastyczności wyszukiwania
-        const url = `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(cardName)}`;
+        // Używamy fuzzy oraz opcjonalnie set, jeśli podano kod setu
+        const params = new URLSearchParams({ fuzzy: cardName });
+        if (setCode) {
+            params.set('set', setCode);
+        }
+        const url = `https://api.scryfall.com/cards/named?${params.toString()}`;
         
-        // Dodajemy log, żebyś w konsoli widział dokładny link i mógł w niego kliknąć w celach testowych
-        // console.log(`[MTG Plugin] Wywołuję API Scryfall dla: "${cardName}" -> URL: ${url}`);
 
         try {
             const response = await requestUrl({
@@ -93,8 +114,7 @@ export default class MtgAutolinkPlugin extends Plugin {
                 method: 'GET',
                 headers: {
                     'Accept': 'application/json',
-                    // Scryfall prosi o unikalny User-Agent, aby wiedzieć, kto pyta o dane
-                    'User-Agent': 'ObsidianMtgAutolinkPlugin/1.0 (Kontakt: TwojNick Lub Email)'
+                    'User-Agent': 'ObsidianMtgAutolinkPlugin/1.0 (Kontakt: @norbat-dev)'
                 }
             });
             
@@ -103,7 +123,7 @@ export default class MtgAutolinkPlugin extends Plugin {
                 // Obsługa kart jednostronnych oraz dwustronnych (transform)
                 const imageUrl = data.image_uris?.normal || data.card_faces?.[0]?.image_uris?.normal;
                 if (imageUrl) {
-                    this.cardCache[cardName] = imageUrl;
+                    this.cardCache[cacheKey] = imageUrl;
                     return imageUrl;
                 }
             }
@@ -114,7 +134,7 @@ export default class MtgAutolinkPlugin extends Plugin {
     }
 
     // 3. Logika wyświetlania Tooltipa
-    async showTooltip(event: MouseEvent, targetEl: HTMLElement, cardName: string) {
+    async showTooltip(event: MouseEvent, targetEl: HTMLElement, cardName: string, setCode?: string) {
         this.hideTooltip(); // Na wypadek, gdyby jakiś stary został
 
         // Tworzymy kontener tooltipa
@@ -125,7 +145,7 @@ export default class MtgAutolinkPlugin extends Plugin {
         this.positionTooltip(event);
 
         // Pobieramy obrazek
-        const imageUrl = await this.getCardImageUrl(cardName);
+        const imageUrl = await this.getCardImageUrl(cardName, setCode);
 
         if (imageUrl && this.tooltipEl) {
             this.tooltipEl.empty();
