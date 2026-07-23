@@ -1,7 +1,6 @@
 import { Plugin, requestUrl } from 'obsidian';
 
 export default class MtgAutolinkPlugin extends Plugin {
-    // Cache na adresy URL obrazków, żeby nie pytać Scryfall dwa razy o to samo
     private cardCache: Record<string, string> = {};
     private tooltipEl: HTMLElement | null = null;
 
@@ -23,12 +22,9 @@ export default class MtgAutolinkPlugin extends Plugin {
     async onload() {
         console.log('Ładowanie wtyczki MTG Autolink...');
 
-        // 1. Rejestracja procesora Markdown (dla widoku czytania)
         this.registerMarkdownPostProcessor((element, context) => {
-            // Szukamy tekstu pasującego do wzorca [mtg: Nazwa Karty]
             const regex = /\[mtg:\s*([^\]]+)\]/g;
 
-            // Przeszukujemy elementy tekstowe w wyrenderowanym dokumencie
             const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null);
             let textNode;
             const nodesToReplace: { node: Text; matches: RegExpExecArray[] }[] = [];
@@ -36,7 +32,7 @@ export default class MtgAutolinkPlugin extends Plugin {
             while ((textNode = walk.nextNode() as Text)) {
                 let match;
                 const matches = [];
-                // Reset regex index
+                
                 regex.lastIndex = 0;
                 while ((match = regex.exec(textNode.nodeValue || '')) !== null) {
                     matches.push(match);
@@ -46,7 +42,6 @@ export default class MtgAutolinkPlugin extends Plugin {
                 }
             }
 
-            // Podmieniamy węzły tekstowe na linki HTML
             for (const item of nodesToReplace) {
                 const { node, matches } = item;
                 const parent = node.parentNode;
@@ -57,14 +52,12 @@ export default class MtgAutolinkPlugin extends Plugin {
                 const text = node.nodeValue || '';
 
                 for (const match of matches) {
-                    // Dodaj tekst przed dopasowaniem
                     if (match.index > lastIndex) {
                         fragment.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
                     }
 
                     const { cardName, setCode } = this.parseCardQuery(match[1].trim());
 
-                    // Tworzymy element linku
                     const linkEl = document.createElement('a');
                     linkEl.textContent = cardName;
                     linkEl.href = `https://scryfall.com/search?q=${encodeURIComponent(cardName)}`;
@@ -74,7 +67,6 @@ export default class MtgAutolinkPlugin extends Plugin {
                         linkEl.setAttribute('data-card-set', setCode);
                     }
 
-                    // Rejestrujemy zdarzenia najechania myszką
                     this.registerDomEvent(linkEl, 'mouseenter', (e) => this.showTooltip(e, linkEl, cardName, setCode));
                     this.registerDomEvent(linkEl, 'mousemove', (e) => this.positionTooltip(e));
                     this.registerDomEvent(linkEl, 'mouseleave', () => this.hideTooltip());
@@ -83,7 +75,6 @@ export default class MtgAutolinkPlugin extends Plugin {
                     lastIndex = match.index + match[0].length;
                 }
 
-                // Dodaj resztę tekstu
                 if (lastIndex < text.length) {
                     fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
                 }
@@ -93,20 +84,17 @@ export default class MtgAutolinkPlugin extends Plugin {
         });
     }
 
-    // 2. Pobieranie danych z Scryfall API przy użyciu wbudowanego w Obsidian requestUrl
     async getCardImageUrl(cardName: string, setCode?: string): Promise<string | null> {
         const cacheKey = `${cardName.toLowerCase()}|${(setCode || '').toLowerCase()}`;
         if (this.cardCache[cacheKey]) {
             return this.cardCache[cacheKey];
         }
 
-        // Używamy fuzzy oraz opcjonalnie set, jeśli podano kod setu
         const params = new URLSearchParams({ fuzzy: cardName });
         if (setCode) {
             params.set('set', setCode);
         }
         const url = `https://api.scryfall.com/cards/named?${params.toString()}`;
-        
 
         try {
             const response = await requestUrl({
@@ -132,26 +120,21 @@ export default class MtgAutolinkPlugin extends Plugin {
         }
         return null;
     }
-
-    // 3. Logika wyświetlania Tooltipa
     async showTooltip(event: MouseEvent, targetEl: HTMLElement, cardName: string, setCode?: string) {
-        this.hideTooltip(); // Na wypadek, gdyby jakiś stary został
+        this.hideTooltip(); 
 
-        // Tworzymy kontener tooltipa
         this.tooltipEl = document.body.createDiv({ cls: 'mtg-card-tooltip' });
         this.tooltipEl.setText('Ładowanie grafiki...');
         
-        // Pozycjonowanie tooltipa blisko kursora
         this.positionTooltip(event);
 
-        // Pobieramy obrazek
         const imageUrl = await this.getCardImageUrl(cardName, setCode);
 
         if (imageUrl && this.tooltipEl) {
             this.tooltipEl.empty();
             const img = this.tooltipEl.createEl('img');
             img.src = imageUrl;
-            img.style.maxWidth = '350px'; // Szerokość tooltipa
+            img.style.maxWidth = '350px';
             img.style.display = 'block';
         } else if (this.tooltipEl) {
             this.tooltipEl.setText('Nie znaleziono karty.');
@@ -160,7 +143,6 @@ export default class MtgAutolinkPlugin extends Plugin {
 
     positionTooltip(event: MouseEvent) {
         if (!this.tooltipEl) return;
-        // Proste pozycjonowanie: 15px w prawo i w dół od kursora
         this.tooltipEl.style.position = 'fixed';
         this.tooltipEl.style.left = `${event.clientX + 15}px`;
         this.tooltipEl.style.top = `${event.clientY + 15}px`;
